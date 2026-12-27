@@ -19,12 +19,12 @@ class TestMCPHTTPClient(unittest.TestCase):
         responses=[
             FakeResponse(json.dumps({"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26"}})),
             FakeResponse(""),
-            FakeResponse(json.dumps({"jsonrpc":"2.0","id":2,"result":{"tools":[
+            FakeResponse(json.dumps({"jsonrpc":"2.0","id":3,"result":{"tools":[
                 {"name":"lookup","inputSchema":{"type":"object","required":["q"],
                  "properties":{"q":{"type":"string"}},"additionalProperties":False},
                  "annotations":{"readOnlyHint":True,"idempotentHint":True}}
             ]}})),
-            FakeResponse(json.dumps({"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"ok"}]}}))
+            FakeResponse(json.dumps({"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"ok"}]}}))
         ]
         captured=[]
         def fake_urlopen(req,timeout):
