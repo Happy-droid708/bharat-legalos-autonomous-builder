@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "default_workspace": ".bharat-legalos",
+  "directories": [
+    "00-governance",
+    "01-research",
+    "02-sources",
+    "03-evidence",
+    "04-knowledge-base",
+    "05-rag",
+    "06-requirements",
+    "07-architecture",
+    "08-implementation",
+    "09-tests",
+    "10-reviews",
+    "11-reports",
+    "12-archive",
+    "state"
+  ],
+  "state_files": ["state/run.json", "state/journal.jsonl"],
+  "storage": {
+    "primary": "local-filesystem",
+    "sqlite": "optional",
+    "vector_index": "optional",
+    "remote_database": false
+  }
+}

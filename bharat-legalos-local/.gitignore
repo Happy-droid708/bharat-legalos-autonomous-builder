@@ -1,0 +1,8 @@
+# Local workspace data must not be committed.
+.bharat-legalos/
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.*
+!*.env.example
