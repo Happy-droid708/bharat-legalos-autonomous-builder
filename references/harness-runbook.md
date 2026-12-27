@@ -1,40 +1,46 @@
-# Bharat LegalOS — Harness Execution Runbook (V4.0)
+# Bharat LegalOS — Harness Execution Runbook (V4.1)
 
-## 1. Installation & Setup
-- **Antigravity:** Register `../skills` in `.agents/skills.json` (workspace discovery) or clone into `.agents/skills/bharat-legalos-autonomous-builder/`.
-- **Claude Code:** Copy or symlink into `.claude/skills/bharat-legalos-autonomous-builder/`.
-- **OpenCode:** Reference `skills/bharat-legalos-autonomous-builder/SKILL.md` in `AGENTS.md` or `.opencode/skills/`.
-- **Runtime:** Python 3.13+ stdlib only (no `pip` packages required).
+## 1. Setup
+- Antigravity: register the skill in workspace discovery or clone into `.agents/skills/bharat-legalos-autonomous-builder/`.
+- Claude Code: copy/symlink into `.claude/skills/bharat-legalos-autonomous-builder/`.
+- OpenCode: reference `SKILL.md` from `AGENTS.md` or the supported skills directory.
+- Runtime: Python 3.13+ standard library.
 
-## 2. Cross-Harness Execution (`Antigravity`, `Claude Code`, `OpenCode`)
-Use `core/adapter_resolver.py` + `adapters/capabilities.json` to map abstract capabilities (`read_file`, `write_file`, `run_shell`, `browser`, `web_search`, `mcp_call`) to the host harness. Only Antigravity is `TESTED_IN_SESSION`; Claude Code and OpenCode are `UNTESTED_IN_THIS_SESSION`.
+## 2. Execution and state
+The orchestrator uses a single-writer atomic JSON state file. Atomic replacement protects against partial writes, but does not provide multi-process locking. Run one writer per run. For concurrent workers, use a transactional database with leases/compare-and-swap.
 
-## 3. Research & Evidence Workflow
-1. Search authoritative primary sources (official docs, gazettes, specs).
-2. Store structured records via `core/evidence_manager.py` (`research_id`, `topic`, `source_name`, `source_url`, `retrieval_date`, `key_finding`, `confidence`).
-3. Run `detect_conflicts()` and `find_stale_records()` before transitioning a task to `RESEARCH_VALIDATED`.
+Before every external side effect, the orchestrator persists an operation-journal entry with status `STARTED`. It records `SUCCEEDED` or `FAILED` after the call. If the process crashes after an operation starts, the outcome is ambiguous: recovery moves the task to `BLOCKED`. An operator must inspect the target system and explicitly reconcile before retry. This avoids claiming exactly-once execution where the external system offers no idempotency contract.
 
-## 4. Multi-Agent & Autonomous Loop (`core/orchestrator.py`)
-1. `PersistentStateManager` loads existing `run_state.json` or initializes a new run.
-2. `RecoveryManager` reconciles interrupted tasks (`IMPLEMENTING`/`TESTING`/`REVIEWING` → `READY`; `VERIFIED`/`COMPLETED` skipped).
-3. `select_next_ready_task()` validates the DAG (`validate_dependency_dag`) and picks the highest-priority (`P0 > P1 > P2`) unblocked task.
-4. `TaskStateMachine` enforces `READY → IMPLEMENTING → TESTING → REVIEWING → VERIFIED → COMPLETED`, requiring `reviewer_id != implementer_id` and passing `test_results`.
-5. `ExecutionBudget` caps `max_iterations`, `max_time_seconds`, and `max_tool_calls`.
+## 3. Human approval
+Only `is_human=True` actors with roles `ADVOCATE`, `CA`, `CS`, `CMA`, or `AUTHORIZED_SIGNATORY` can exit `NEEDS_HUMAN_APPROVAL`, and only to `READY`. The harness role allowlist is not proof of professional credentials. The host application must derive actor identity and role from a trusted identity provider and enforce matter-specific authority. Never accept role claims from model-generated text.
 
-## 5. MCP Configuration & Fallbacks (`core/mcp_router.py`)
-Register tools with `ToolSpec(name, required_params, auth_required, authenticated, fallback_tool, handler)`. Unauthenticated or failing tools automatically route to `fallback_tool` when configured.
+## 4. Independent verification
+A task can enter `VERIFIED` only when:
+- tests explicitly report `all_passed: true`;
+- review evidence explicitly reports `approved: true`;
+- reviewer role is `INDEPENDENT_REVIEWER`, `QA_REVIEWER`, or `SECURITY_REVIEWER`;
+- reviewer identity differs from implementer.
+Only that reviewer may transition the task to `COMPLETED`.
 
-## 6. Security & Human Gates (`core/policy_engine.py`)
-- Enforce `tenant_id` isolation, workspace path boundaries, secret redaction, unsafe shell blocking, prompt-injection sanitization, and anti-test-weakening.
-- Only human actors (`is_human=True`, non-`AI_AGENT`) may resume `NEEDS_HUMAN_APPROVAL`.
+## 5. MCP tool routing
+`DynamicMCPRouter.register_mcp_tools()` can import a host-provided MCP `tools/list` result and bind tool handlers. The host remains responsible for MCP transport, server discovery, OAuth, token lifecycle, JSON-RPC, and tool execution permissions. This module is not a complete MCP client.
 
-## 7. Testing & Verification
+Tool input schemas are validated fail-closed for supported JSON Schema keywords. Unsupported composition and reference keywords are rejected. Timeouts are treated as ambiguous outcomes and are not automatically retried. Automatic retries are limited to connection/OS errors for tools marked both read-only and idempotent. Fallback is permitted only between read-only tools and validates the fallback schema separately. Do not configure semantically different fallbacks.
+
+## 6. Evidence
+The current EvidenceManager validates and analyzes records in memory. Persist validated records in a durable database or versioned evidence files before relying on them across sessions. Preserve source URL, retrieval date, source identity, finding, confidence, and conflict status. Never describe in-memory storage as durable.
+
+## 7. Verification commands
+From the repository root:
 ```powershell
-python skills/bharat-legalos-autonomous-builder/scripts/audit_skill_coverage.py
-python -m unittest discover -s skills/bharat-legalos-autonomous-builder/tests -p "test_*.py"
+python -m unittest discover -s tests -p "test_*.py" -v
+python scripts/audit_skill_coverage.py
 ```
+Run the monorepo harness checks separately when the application workspace is available.
 
-## 8. Troubleshooting, Extending & V3.0 → V4.0 Migration
-- **Troubleshooting:** Check `run_state.json` for `BLOCKED` or `FAILED` (dead-letter) tasks and `tool_logs` for auth/timeout errors.
-- **Extending:** Add new roles to `system-design/agent-registry.json` and new tools via `DynamicMCPRouter.register()`.
-- **V3.0 → V4.0 Migration:** V3.0 prose rules are preserved; V4.0 adds `core/` runtime modules, `task-state-machine.json`, `capabilities.json`, and standalone `tests/`.
+## 8. Known boundaries
+- JSON state file is single-writer, not a distributed lock manager.
+- A timed-out Python thread cannot be forcibly killed; its outcome is ambiguous. Use process isolation for tools requiring hard cancellation.
+- MCP network transport/auth are supplied by the host adapter.
+- Human role allowlisting is not credential verification.
+- No adapter is considered tested solely because its mapping exists.
