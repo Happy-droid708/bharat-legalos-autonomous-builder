@@ -90,10 +90,18 @@ class TaskStateMachine:
         self, task: TaskRecord, target_state: str, actor: ActorContext,
         evidence_updates: Optional[Dict[str, Any]] = None, reason: str = "",
     ) -> TaskRecord:
+        # Validate against a candidate copy. Failed transitions must never mutate task
+        # evidence, approval metadata, reviewer identity, or state.
         if target_state not in self.states:
             raise InvalidTransitionError(f"Unknown state: {target_state}")
         if target_state not in self.transitions.get(task.state, set()):
             raise InvalidTransitionError(f"Invalid transition for {task.task_id}: {task.state} -> {target_state}")
+
+        candidate_evidence = dict(task.evidence)
+        if evidence_updates:
+            candidate_evidence.update(evidence_updates)
+        candidate_approver = task.human_approved_by
+        candidate_reviewer = task.reviewer_id
 
         if task.state == "NEEDS_HUMAN_APPROVAL" and target_state != "CANCELLED":
             role = actor.role.strip().upper()
@@ -103,14 +111,11 @@ class TaskStateMachine:
                 )
             if target_state != "READY":
                 raise HumanApprovalRequiredError("Human approval may only resume a gated task to READY")
-            task.human_approved_by = actor.actor_id
-            task.evidence["human_approval"] = {
+            candidate_approver = actor.actor_id
+            candidate_evidence["human_approval"] = {
                 "actor_id": actor.actor_id, "role": role,
                 "approved_at": datetime.now(timezone.utc).isoformat(), "reason": reason,
             }
-
-        if evidence_updates:
-            task.evidence.update(evidence_updates)
 
         if target_state == "VERIFIED":
             if not task.implementer_id:
@@ -119,33 +124,39 @@ class TaskStateMachine:
                 raise VerificationSeparationError(f"Self-verification forbidden for {task.task_id}")
             if actor.role.strip().upper() not in {"INDEPENDENT_REVIEWER", "QA_REVIEWER", "SECURITY_REVIEWER"}:
                 raise VerificationSeparationError("VERIFIED requires an explicitly designated reviewer role")
-            test_res = task.evidence.get("test_results")
+            test_res = candidate_evidence.get("test_results")
             if not isinstance(test_res, dict) or test_res.get("all_passed") is not True:
                 raise InvalidTransitionError(f"Cannot verify {task.task_id}: passing test_results required")
-            review = task.evidence.get("review_result")
+            review = candidate_evidence.get("review_result")
             if not isinstance(review, dict) or review.get("approved") is not True:
                 raise InvalidTransitionError(f"Cannot verify {task.task_id}: independent review evidence required")
-            task.reviewer_id = actor.actor_id
-            task.evidence["independent_review_pass"] = True
+            candidate_reviewer = actor.actor_id
+            candidate_evidence["independent_review_pass"] = True
 
         if target_state == "COMPLETED":
-            if not task.reviewer_id or actor.actor_id != task.reviewer_id:
+            if not candidate_reviewer or actor.actor_id != candidate_reviewer:
                 raise VerificationSeparationError("Only the independent reviewer may close a verified task")
 
         for key in self.states[target_state].get("requires_evidence", []):
-            if not task.evidence.get(key):
+            if not candidate_evidence.get(key):
                 raise InvalidTransitionError(f"Missing required evidence '{key}' for {task.task_id} -> {target_state}")
 
+        final_state = target_state
+        candidate_retries = task.retries
         if target_state == "RETRY_PENDING":
-            task.retries += 1
-            if task.retries > task.max_retries:
-                target_state = "FAILED"
-                task.evidence["failure_reason"] = f"Retry budget exhausted ({task.retries - 1}/{task.max_retries})"
+            candidate_retries += 1
+            if candidate_retries > task.max_retries:
+                final_state = "FAILED"
+                candidate_evidence["failure_reason"] = f"Retry budget exhausted ({candidate_retries - 1}/{task.max_retries})"
 
         previous = task.state
-        task.state = target_state
+        task.evidence = candidate_evidence
+        task.human_approved_by = candidate_approver
+        task.reviewer_id = candidate_reviewer
+        task.retries = candidate_retries
+        task.state = final_state
         task.history.append({
             "timestamp": datetime.now(timezone.utc).isoformat(), "from": previous,
-            "to": target_state, "actor_id": actor.actor_id, "role": actor.role, "reason": reason,
+            "to": final_state, "actor_id": actor.actor_id, "role": actor.role, "reason": reason,
         })
         return task
