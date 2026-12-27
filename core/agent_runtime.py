@@ -28,6 +28,8 @@ class MultiAgentRuntime:
     """Bounded dependency-DAG scheduler; host executors must provide real isolation."""
     def __init__(self,agents: Iterable[AgentSpec],executors: Dict[str,Callable[[Dict[str,Any]],Dict[str,Any]]],max_workers:int=4):
         self.agents={a.agent_id:a for a in agents}; self.executors=executors; self.max_workers=max(1,max_workers)
+        if any(a.max_concurrency < 1 for a in self.agents.values()):
+            raise ValueError("Agent max_concurrency must be at least 1")
         unknown=set(executors)-set(self.agents)
         if unknown: raise ValueError(f"Executors for unknown agents: {sorted(unknown)}")
     def _validate(self,tasks):
