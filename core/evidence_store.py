@@ -24,6 +24,8 @@ class SQLiteEvidenceStore:
     def add(self, record: Dict[str, Any]) -> Dict[str, Any]:
         rid=str(record["research_id"]); url=str(record["source_url"]).strip().rstrip("/").lower()
         finding=" ".join(str(record["key_finding"]).lower().split()); topic=str(record["topic"]).strip().lower()
+        existing_id=self._conn.execute("SELECT research_id FROM evidence_records WHERE research_id=?",(rid,)).fetchone()
+        if existing_id: raise ValueError(f"Duplicate research_id: {rid}")
         try:
             with self._conn:
                 self._conn.execute("INSERT INTO evidence_records(research_id,source_url_normalized,finding_normalized,topic_normalized,payload_json) VALUES(?,?,?,?,?)",
