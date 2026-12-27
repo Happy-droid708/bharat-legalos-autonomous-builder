@@ -6,37 +6,52 @@ from .state_machine import TaskRecord
 
 
 class RecoveryManager:
-    """Restores interrupted runs without repeating already verified/completed tasks."""
+    """Conservative recovery: never blindly replays an operation with an uncertain outcome."""
 
-    ACTIVE_INTERRUPTED_STATES = {"RESEARCHING", "IMPLEMENTING", "TESTING", "REVIEWING"}
     SKIPPABLE_STATES = {"VERIFIED", "COMPLETED", "CANCELLED"}
+    ACTIVE_STATES = {"IMPLEMENTING", "TESTING", "REVIEWING", "RESEARCHING"}
 
     def reconcile(self, saved_state: Dict[str, Any]) -> Tuple[List[TaskRecord], Dict[str, Any]]:
         tasks = [TaskRecord.from_dict(t) for t in saved_state.get("tasks", [])]
-        recovered_ids: List[str] = []
-        skipped_ids: List[str] = []
-        dead_letter_ids: List[str] = []
-
-        for t in tasks:
-            if t.state in self.SKIPPABLE_STATES:
-                skipped_ids.append(t.task_id)
-                continue
-            if t.state in self.ACTIVE_INTERRUPTED_STATES:
-                if t.retries < t.max_retries:
-                    t.retries += 1
-                    t.state = "READY"
-                    recovered_ids.append(t.task_id)
-                else:
-                    t.state = "FAILED"
-                    t.evidence["failure_reason"] = "Interrupted run exceeded max_retries"
-                    dead_letter_ids.append(t.task_id)
-            elif t.state == "FAILED":
-                dead_letter_ids.append(t.task_id)
-
-        summary = {
-            "run_id": saved_state.get("run_id"),
-            "recovered_to_ready": recovered_ids,
-            "skipped_already_done": skipped_ids,
-            "dead_letter_failed": dead_letter_ids,
+        journal = saved_state.get("operation_journal", [])
+        recovered: List[str] = []
+        skipped: List[str] = []
+        blocked: List[str] = []
+        dead: List[str] = []
+        uncertain_by_task = {
+            op.get("task_id") for op in journal
+            if op.get("status") == "STARTED"
         }
-        return tasks, summary
+
+        for task in tasks:
+            if task.state in self.SKIPPABLE_STATES:
+                skipped.append(task.task_id)
+                continue
+            if task.task_id in uncertain_by_task:
+                task.state = "BLOCKED"
+                task.evidence["blocker_reason"] = (
+                    "An operation was durably started but has no completion record. "
+                    "Inspect external side effects and explicitly reconcile before retrying."
+                )
+                blocked.append(task.task_id)
+                continue
+            if task.state in self.ACTIVE_STATES:
+                # Safe to resume only if no side-effecting operation was started.
+                if task.retries < task.max_retries:
+                    task.retries += 1
+                    task.state = "READY"
+                    recovered.append(task.task_id)
+                else:
+                    task.state = "FAILED"
+                    task.evidence["failure_reason"] = "Interrupted run exceeded max_retries"
+                    dead.append(task.task_id)
+            elif task.state == "FAILED":
+                dead.append(task.task_id)
+
+        return tasks, {
+            "run_id": saved_state.get("run_id"),
+            "recovered_to_ready": recovered,
+            "skipped_already_done": skipped,
+            "blocked_for_reconciliation": blocked,
+            "dead_letter_failed": dead,
+        }
