@@ -49,7 +49,7 @@ class TestV41Core(unittest.TestCase):
         self.sm.transition(task, "NEEDS_HUMAN_APPROVAL", self.impl, {"approval_request": "Sign"})
         with self.assertRaises(HumanApprovalRequiredError):
             self.sm.transition(task, "READY", ActorContext("x", "HUMAN", True))
-        with self.assertRaises(HumanApprovalRequiredError):
+        with self.assertRaises(InvalidTransitionError):
             self.sm.transition(task, "IMPLEMENTING", self.human)
         self.sm.transition(task, "READY", self.human)
         self.assertEqual(task.human_approved_by, "u_ca")
