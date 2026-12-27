@@ -1,0 +1,62 @@
+{
+  "version": "4.0",
+  "harnesses": {
+    "antigravity": {
+      "verification_status": "TESTED_IN_SESSION",
+      "verified_on": "2026-12-27",
+      "discovery_file": ".agents/skills.json",
+      "capabilities": {
+        "read_file": "read_file",
+        "write_file": "write_file",
+        "edit_file": "edit_file",
+        "run_shell": "run_command",
+        "browser": "invoke_subagent(TypeName='browser')",
+        "web_search": "search_web",
+        "subagent": "invoke_subagent",
+        "task_checklist": "update_steps",
+        "mcp_call": "call_mcp_tool"
+      },
+      "auth_requirements": "OAuth/API sign-in required for gated MCP plugins (coderabbit, vercel, harness).",
+      "limitations": ["Windows PowerShell 5.1 shell (no && or ||)", "Sandbox blocks network unless BypassSandbox=true"],
+      "fallback_behavior": "Use Python stdlib HTTP/SQLite when Docker/Postgres/Redis or cloud MCPs are unavailable."
+    },
+    "claude_code": {
+      "verification_status": "UNTESTED_IN_THIS_SESSION",
+      "verified_on": null,
+      "discovery_file": ".claude/skills/bharat-legalos-autonomous-builder/SKILL.md",
+      "capabilities": {
+        "read_file": "Read",
+        "write_file": "Write",
+        "edit_file": "Edit",
+        "run_shell": "Bash",
+        "browser": "Playwright MCP (if configured)",
+        "web_search": "WebSearch",
+        "subagent": "Task / Subagents (.claude/agents/)",
+        "task_checklist": "TodoWrite",
+        "mcp_call": "Configured MCP tool"
+      },
+      "auth_requirements": "MCP server credentials configured in Claude settings.",
+      "limitations": ["Browser automation requires Playwright MCP or external browser tool"],
+      "fallback_behavior": "Fall back to Python unittest/HTTP client checks if Playwright MCP is absent."
+    },
+    "opencode": {
+      "verification_status": "UNTESTED_IN_THIS_SESSION",
+      "verified_on": null,
+      "discovery_file": ".opencode/skills/bharat-legalos-autonomous-builder/SKILL.md",
+      "capabilities": {
+        "read_file": "read",
+        "write_file": "write",
+        "edit_file": "edit",
+        "run_shell": "bash",
+        "browser": "Configured MCP browser tool",
+        "web_search": "Configured web search MCP",
+        "subagent": "OpenCode agent workflows",
+        "task_checklist": "Workspace state JSON",
+        "mcp_call": "Dynamic MCP discovery"
+      },
+      "auth_requirements": "Provider API keys and MCP env vars.",
+      "limitations": ["No built-in browser subagent without MCP"],
+      "fallback_behavior": "Use Python CLI/HTTP verification when browser MCP is absent."
+    }
+  }
+}

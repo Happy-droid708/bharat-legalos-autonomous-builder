@@ -1,0 +1,47 @@
+{
+  "version": "4.0",
+  "initial_state": "DISCOVERED",
+  "terminal_states": ["COMPLETED", "CANCELLED"],
+  "states": {
+    "DISCOVERED": { "description": "Objective or gap identified in workspace/audit.", "requires_evidence": [] },
+    "RESEARCHING": { "description": "Research agent gathering authoritative sources.", "requires_evidence": [] },
+    "RESEARCH_VALIDATED": { "description": "Evidence manager verified sources, freshness, and no unresolved conflicts.", "requires_evidence": ["research_evidence_ids"] },
+    "PLANNED": { "description": "Requirements, dependencies, and acceptance criteria defined.", "requires_evidence": ["acceptance_criteria"] },
+    "READY": { "description": "All dependency tasks are COMPLETED and task is queued for execution.", "requires_evidence": [] },
+    "IMPLEMENTING": { "description": "Assigned specialist agent is modifying project files.", "requires_evidence": [] },
+    "TESTING": { "description": "Automated unit/integration/security/UI tests are running.", "requires_evidence": ["modified_files"] },
+    "REVIEWING": { "description": "Independent reviewer (distinct from implementer) verifying diffs and test outputs.", "requires_evidence": ["test_results"] },
+    "VERIFIED": { "description": "Independent reviewer confirmed all acceptance criteria pass.", "requires_evidence": ["independent_review_pass"] },
+    "COMPLETED": { "description": "Persisted, audited, and closed.", "requires_evidence": ["independent_review_pass", "test_results"] },
+    "NEEDS_RESEARCH": { "description": "Blocked due to missing or stale legal/technical evidence.", "requires_evidence": [] },
+    "NEEDS_HUMAN_APPROVAL": { "description": "Paused at mandatory LegalOS or destructive-action human gate.", "requires_evidence": ["approval_request"] },
+    "RETRY_PENDING": { "description": "Recoverable failure queued for retry within max_retries budget.", "requires_evidence": ["failure_reason"] },
+    "BLOCKED": { "description": "Blocked by external dependency, missing auth, or CAPTCHA.", "requires_evidence": ["blocker_reason"] },
+    "FAILED": { "description": "Unrecoverable failure or retry budget exhausted (dead-letter).", "requires_evidence": ["failure_reason"] },
+    "CANCELLED": { "description": "Explicitly cancelled by user or superseded.", "requires_evidence": [] }
+  },
+  "transitions": {
+    "DISCOVERED": ["RESEARCHING", "PLANNED", "NEEDS_RESEARCH", "CANCELLED"],
+    "RESEARCHING": ["RESEARCH_VALIDATED", "NEEDS_RESEARCH", "BLOCKED", "FAILED"],
+    "NEEDS_RESEARCH": ["RESEARCHING", "CANCELLED"],
+    "RESEARCH_VALIDATED": ["PLANNED", "CANCELLED"],
+    "PLANNED": ["READY", "BLOCKED", "CANCELLED"],
+    "READY": ["IMPLEMENTING", "NEEDS_HUMAN_APPROVAL", "BLOCKED", "CANCELLED"],
+    "IMPLEMENTING": ["TESTING", "NEEDS_HUMAN_APPROVAL", "NEEDS_RESEARCH", "RETRY_PENDING", "BLOCKED", "FAILED"],
+    "NEEDS_HUMAN_APPROVAL": ["READY", "IMPLEMENTING", "VERIFIED", "BLOCKED", "CANCELLED"],
+    "TESTING": ["REVIEWING", "RETRY_PENDING", "IMPLEMENTING", "FAILED"],
+    "REVIEWING": ["VERIFIED", "IMPLEMENTING", "NEEDS_HUMAN_APPROVAL", "FAILED"],
+    "VERIFIED": ["COMPLETED", "NEEDS_HUMAN_APPROVAL"],
+    "RETRY_PENDING": ["READY", "IMPLEMENTING", "FAILED"],
+    "BLOCKED": ["READY", "RESEARCHING", "CANCELLED"],
+    "FAILED": ["RETRY_PENDING", "CANCELLED"],
+    "COMPLETED": [],
+    "CANCELLED": []
+  },
+  "rules": {
+    "forbid_self_verification": true,
+    "require_human_actor_for_approval_exit": true,
+    "default_max_retries": 3,
+    "default_timeout_seconds": 300
+  }
+}

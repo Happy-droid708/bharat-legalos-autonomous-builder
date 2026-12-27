@@ -1,39 +1,40 @@
-# Bharat LegalOS — Harness Execution Runbook (V3.0)
+# Bharat LegalOS — Harness Execution Runbook (V4.0)
 
-Use this deterministic loop inside any agent harness (Antigravity via `.agents/skills.json`, Claude Code, OpenCode, or LangGraph worker):
+## 1. Installation & Setup
+- **Antigravity:** Register `../skills` in `.agents/skills.json` (workspace discovery) or clone into `.agents/skills/bharat-legalos-autonomous-builder/`.
+- **Claude Code:** Copy or symlink into `.claude/skills/bharat-legalos-autonomous-builder/`.
+- **OpenCode:** Reference `skills/bharat-legalos-autonomous-builder/SKILL.md` in `AGENTS.md` or `.opencode/skills/`.
+- **Runtime:** Python 3.13+ stdlib only (no `pip` packages required).
 
-## Step 1 — Preflight Discovery
-1. Read `research-progress.json`, `SESSION_CONTINUATION.md`, and `deployment/environment-capability-report.json`.
-2. Check available MCP servers & plugin auth (`system-design/tool-registry.json`).
-3. Confirm runtime stack matches the harness (**Python 3.13 stdlib + SQLite WAL + zero-build HTML/JS** on port `8765`, optional Cloudflare Quick Tunnel via `tunnel_manager.py`; PostgreSQL 16 + `pgvector` + RLS for production).
+## 2. Cross-Harness Execution (`Antigravity`, `Claude Code`, `OpenCode`)
+Use `core/adapter_resolver.py` + `adapters/capabilities.json` to map abstract capabilities (`read_file`, `write_file`, `run_shell`, `browser`, `web_search`, `mcp_call`) to the host harness. Only Antigravity is `TESTED_IN_SESSION`; Claude Code and OpenCode are `UNTESTED_IN_THIS_SESSION`.
 
-## Step 2 — Select Next Ready Task
-1. Open `skills/bharat-legalos-autonomous-builder/references/requirements-traceability-matrix.md` and `system-design/execution-plan.json`.
-2. Pick the **highest-priority unblocked task** (`P0` before `P1` before `P2`) whose dependencies are complete.
-3. Never start a `P2` module while `P0` gaps remain unaddressed unless the user explicitly directs it.
+## 3. Research & Evidence Workflow
+1. Search authoritative primary sources (official docs, gazettes, specs).
+2. Store structured records via `core/evidence_manager.py` (`research_id`, `topic`, `source_name`, `source_url`, `retrieval_date`, `key_finding`, `confidence`).
+3. Run `detect_conflicts()` and `find_stale_records()` before transitioning a task to `RESEARCH_VALIDATED`.
 
-## Step 3 — Implement Safely (Reusing Core Modules)
-- Always reuse `application/backend/rbac_gates.py` (tenant isolation, ethical walls, legacy Steps `5/7/8` and canonical Steps `6/8/9` hard lock).
-- Always reuse `application/backend/legal_regime.py` (bi-temporal dates: `2024-07-01` BNS, `2026-04-01` IT Act 2025, `2025-11-21` / `2026-05-08` Labour Codes, `2025-11-13` / `2026-11-13` / `2027-05-13` DPDP Rules 2025).
-- Log every state-changing action to `audit_logs` (append-only + SHA-256 hash chain).
-- Never bypass human approval for regulated legal/tax/secretarial/cost/tender submissions.
-- Keep external govt portal integrations mocked until authorized.
+## 4. Multi-Agent & Autonomous Loop (`core/orchestrator.py`)
+1. `PersistentStateManager` loads existing `run_state.json` or initializes a new run.
+2. `RecoveryManager` reconciles interrupted tasks (`IMPLEMENTING`/`TESTING`/`REVIEWING` → `READY`; `VERIFIED`/`COMPLETED` skipped).
+3. `select_next_ready_task()` validates the DAG (`validate_dependency_dag`) and picks the highest-priority (`P0 > P1 > P2`) unblocked task.
+4. `TaskStateMachine` enforces `READY → IMPLEMENTING → TESTING → REVIEWING → VERIFIED → COMPLETED`, requiring `reviewer_id != implementer_id` and passing `test_results`.
+5. `ExecutionBudget` caps `max_iterations`, `max_time_seconds`, and `max_tool_calls`.
 
-## Step 4 — Mandatory Verification Gate (After Every Module)
-Run `audit_skill_coverage.py` and all allowlisted suites (also exposed via `POST /api/harness/run-checks` in `application/backend/harness_bridge.py`):
+## 5. MCP Configuration & Fallbacks (`core/mcp_router.py`)
+Register tools with `ToolSpec(name, required_params, auth_required, authenticated, fallback_tool, handler)`. Unauthenticated or failing tools automatically route to `fallback_tool` when configured.
+
+## 6. Security & Human Gates (`core/policy_engine.py`)
+- Enforce `tenant_id` isolation, workspace path boundaries, secret redaction, unsafe shell blocking, prompt-injection sanitization, and anti-test-weakening.
+- Only human actors (`is_human=True`, non-`AI_AGENT`) may resume `NEEDS_HUMAN_APPROVAL`.
+
+## 7. Testing & Verification
 ```powershell
 python skills/bharat-legalos-autonomous-builder/scripts/audit_skill_coverage.py
-python -m unittest discover -s tests/security -p "test_*.py"
-python -m unittest discover -s tests/workflows -p "test_*.py"
-python tests/workflows/test_http_sprint1_4_routes.py
-python tests/workflows/test_platform_integration.py
-python tests/workflows/test_scale_100plus_clients.py
-python tests/legal-accuracy/test_indian_law_kb.py
+python -m unittest discover -s skills/bharat-legalos-autonomous-builder/tests -p "test_*.py"
 ```
-If UI changed, verify `application/frontend/index.html` against `application/backend/server.py` (navigation, Specialist Ops POST forms, `403` RBAC blocks, and `GET /api/audit/verify`).
 
-## Step 5 — Update State & Stop Cleanly
-1. Update statuses in `requirements-traceability-matrix.md`, `system-design/execution-plan.json`, and `research-progress.json`.
-2. Append any architectural/legal decision to `decision-log.md`.
-3. Write a concise execution report in `deployment/release/` or update `SESSION_CONTINUATION.md`.
-4. **Exit Criterion:** Stop when the requested task passes all automated + UI checks and zero high-priority defects remain in the touched scope.
+## 8. Troubleshooting, Extending & V3.0 → V4.0 Migration
+- **Troubleshooting:** Check `run_state.json` for `BLOCKED` or `FAILED` (dead-letter) tasks and `tool_logs` for auth/timeout errors.
+- **Extending:** Add new roles to `system-design/agent-registry.json` and new tools via `DynamicMCPRouter.register()`.
+- **V3.0 → V4.0 Migration:** V3.0 prose rules are preserved; V4.0 adds `core/` runtime modules, `task-state-machine.json`, `capabilities.json`, and standalone `tests/`.
