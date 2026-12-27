@@ -8,6 +8,14 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 ROOT = SKILL_DIR.parents[1]
 
 
+def _validate_frontmatter(skill_text: str) -> None:
+    m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", skill_text, re.DOTALL)
+    assert m, "SKILL.md missing YAML frontmatter"
+    fm = m.group(1)
+    assert re.search(r"^name:\s*bharat-legalos-autonomous-builder\s*$", fm, re.MULTILINE), "SKILL.md frontmatter missing valid name"
+    assert re.search(r"^description:\s*\S+", fm, re.MULTILINE), "SKILL.md frontmatter missing description"
+
+
 def main() -> None:
     req_cat = json.loads((ROOT / "requirements/functional-requirements/requirements-catalogue.json").read_text(encoding="utf-8"))
     req_ids = sorted(r["id"] for r in req_cat["requirements"])
@@ -18,6 +26,19 @@ def main() -> None:
     rtm_text = (SKILL_DIR / "references/requirements-traceability-matrix.md").read_text(encoding="utf-8")
     skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     runbook_text = (SKILL_DIR / "references/harness-runbook.md").read_text(encoding="utf-8")
+
+    _validate_frontmatter(skill_text)
+
+    skills_json_path = ROOT / ".agents/skills.json"
+    assert skills_json_path.exists(), "Missing .agents/skills.json for workspace skill discovery"
+    skills_cfg = json.loads(skills_json_path.read_text(encoding="utf-8"))
+    entries = [e.get("path") for e in skills_cfg.get("entries", [])]
+    assert "../skills" in entries, f".agents/skills.json must register '../skills', got {entries}"
+
+    bridge_text = (ROOT / "application/backend/harness_bridge.py").read_text(encoding="utf-8")
+    allowlisted = re.findall(r'"((?:skills|tests)/[^"]+\.py)"', bridge_text)
+    missing_checks = [p for p in allowlisted if not (ROOT / p).exists()]
+    assert not missing_checks, f"Allowlisted harness checks missing on disk: {missing_checks}"
 
     missing_in_rtm_req = [r for r in req_ids if r not in rtm_text]
     missing_in_rtm_nfr = [n for n in nfr_ids if n not in rtm_text]
@@ -35,6 +56,8 @@ def main() -> None:
     }
 
     print("SKILL_COVERAGE_AUDIT_PASSED")
+    print(f"  discovery_registered=.agents/skills.json -> ../skills")
+    print(f"  allowlisted_checks={len(allowlisted)}")
     print(f"  req_ids_covered={len(req_ids)}/{len(req_ids)}")
     print(f"  nfr_ids_covered={len(nfr_ids)}/{len(nfr_ids)}")
     print(f"  status_markers_in_rtm={statuses}")
