@@ -1,5 +1,5 @@
 {
-  "version": "4.2",
+  "version": "4.3",
   "agents": [
     {
       "id": "research_agent",
@@ -224,6 +224,10 @@
     "execution_model": "bounded dependency DAG with per-agent and global concurrency limits",
     "permission_enforcement": "required_permissions must be a subset of each agent's declared permissions",
     "isolation_boundary": "host executor must isolate processes/containers; Python threads are not a sandbox",
-    "verification": "independent_reviewer remains separate from all implementation agents"
+    "verification": "independent_reviewer remains separate from all implementation agents",
+    "mcp_transport": "Official MCP Python SDK via core/mcp_sdk_adapter.py; host supplies authenticated client factory and owns OAuth/token lifecycle",
+    "execution_isolation": "Subprocess adapter provides process separation only; untrusted agents require a verified hardened OCI runner with no network, read-only rootfs, non-root UID, dropped capabilities and resource limits",
+    "evidence_storage": "SQLite persistence is durable but unencrypted by default; sensitive evidence requires verified SQLCipher/KMS or managed encrypted storage",
+    "state_concurrency": "JSON state remains single-writer; multi-worker deployments require transactional storage, leases, fencing tokens and idempotency keys"
   }
 }
