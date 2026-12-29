@@ -1,18 +1,233 @@
 {
-  "version": "4.0",
+  "version": "4.3",
   "agents": [
-    { "id": "research_agent", "role": "Research Agent", "inputs": ["objective", "queries"], "outputs": ["evidence_records"], "permissions": ["read", "search_web", "browser_readonly"], "completion_criteria": "All claims cited with URL, retrieval_date, and confidence." },
-    { "id": "repository_analyst", "role": "Repository Analyst", "inputs": ["workspace_root"], "outputs": ["system_audit", "dependency_map"], "permissions": ["read", "list"], "completion_criteria": "All modules, tests, and gaps inventoried without assumptions." },
-    { "id": "software_architect", "role": "Software Architect", "inputs": ["system_audit", "research_report"], "outputs": ["architecture_spec", "execution_plan"], "permissions": ["read", "write_docs"], "completion_criteria": "Modular design with explicit contracts and no circular deps." },
-    { "id": "backend_engineer", "role": "Backend Engineer", "inputs": ["task_spec", "acceptance_criteria"], "outputs": ["backend_code", "unit_tests"], "permissions": ["read", "write_code", "run_tests"], "completion_criteria": "Code implemented and unit tests pass." },
-    { "id": "frontend_engineer", "role": "Frontend Engineer", "inputs": ["task_spec", "api_contract"], "outputs": ["frontend_code"], "permissions": ["read", "write_code"], "completion_criteria": "UI wired to backend APIs with clear error/status badges." },
-    { "id": "database_engineer", "role": "Database Engineer", "inputs": ["schema_spec"], "outputs": ["migrations", "rls_policies"], "permissions": ["read", "write_code"], "completion_criteria": "Tenant isolation and append-only triggers enforced." },
-    { "id": "rag_engineer", "role": "RAG Engineer", "inputs": ["corpus", "effective_dates"], "outputs": ["retrieval_pipeline"], "permissions": ["read", "write_code"], "completion_criteria": "Bi-temporal filtering and citation traceability verified." },
-    { "id": "mcp_engineer", "role": "MCP Integration Engineer", "inputs": ["tool_registry"], "outputs": ["mcp_router_configs"], "permissions": ["read", "write_code", "mcp_discover"], "completion_criteria": "Schema validation, auth check, and fallbacks verified." },
-    { "id": "security_engineer", "role": "Security Engineer", "inputs": ["threat_model", "code_diff"], "outputs": ["security_tests", "audit_findings"], "permissions": ["read", "write_tests", "run_tests"], "completion_criteria": "Zero high/critical tenant, secret, or gate bypass flaws." },
-    { "id": "testing_engineer", "role": "Testing Engineer", "inputs": ["task_spec", "code_diff"], "outputs": ["test_results"], "permissions": ["read", "write_tests", "run_tests", "browser_test"], "completion_criteria": "All unit, integration, regression, and UI checks pass." },
-    { "id": "legal_qa_agent", "role": "Legal QA Agent", "inputs": ["legal_logic", "evidence_records"], "outputs": ["legal_qa_signoff"], "permissions": ["read", "run_tests"], "completion_criteria": "Transition dates (BNS/IT2025/Labour/DPDP) match verified sources." },
-    { "id": "independent_reviewer", "role": "Independent Reviewer", "inputs": ["task_spec", "code_diff", "test_results"], "outputs": ["independent_review_pass"], "permissions": ["read", "run_tests"], "completion_criteria": "Distinct from implementer; confirms acceptance criteria and no test weakening." },
-    { "id": "release_manager", "role": "Release Manager", "inputs": ["completed_tasks", "test_reports"], "outputs": ["release_report"], "permissions": ["read", "write_reports"], "completion_criteria": "Accurate release report distinguishing verified vs partial/blocked." }
-  ]
+    {
+      "id": "research_agent",
+      "role": "Research Agent",
+      "inputs": [
+        "objective",
+        "queries"
+      ],
+      "outputs": [
+        "evidence_records"
+      ],
+      "permissions": [
+        "read",
+        "search_web",
+        "browser_readonly"
+      ],
+      "completion_criteria": "All claims cited with URL, retrieval_date, and confidence."
+    },
+    {
+      "id": "repository_analyst",
+      "role": "Repository Analyst",
+      "inputs": [
+        "workspace_root"
+      ],
+      "outputs": [
+        "system_audit",
+        "dependency_map"
+      ],
+      "permissions": [
+        "read",
+        "list"
+      ],
+      "completion_criteria": "All modules, tests, and gaps inventoried without assumptions."
+    },
+    {
+      "id": "software_architect",
+      "role": "Software Architect",
+      "inputs": [
+        "system_audit",
+        "research_report"
+      ],
+      "outputs": [
+        "architecture_spec",
+        "execution_plan"
+      ],
+      "permissions": [
+        "read",
+        "write_docs"
+      ],
+      "completion_criteria": "Modular design with explicit contracts and no circular deps."
+    },
+    {
+      "id": "backend_engineer",
+      "role": "Backend Engineer",
+      "inputs": [
+        "task_spec",
+        "acceptance_criteria"
+      ],
+      "outputs": [
+        "backend_code",
+        "unit_tests"
+      ],
+      "permissions": [
+        "read",
+        "write_code",
+        "run_tests"
+      ],
+      "completion_criteria": "Code implemented and unit tests pass."
+    },
+    {
+      "id": "frontend_engineer",
+      "role": "Frontend Engineer",
+      "inputs": [
+        "task_spec",
+        "api_contract"
+      ],
+      "outputs": [
+        "frontend_code"
+      ],
+      "permissions": [
+        "read",
+        "write_code"
+      ],
+      "completion_criteria": "UI wired to backend APIs with clear error/status badges."
+    },
+    {
+      "id": "database_engineer",
+      "role": "Database Engineer",
+      "inputs": [
+        "schema_spec"
+      ],
+      "outputs": [
+        "migrations",
+        "rls_policies"
+      ],
+      "permissions": [
+        "read",
+        "write_code"
+      ],
+      "completion_criteria": "Tenant isolation and append-only triggers enforced."
+    },
+    {
+      "id": "rag_engineer",
+      "role": "RAG Engineer",
+      "inputs": [
+        "corpus",
+        "effective_dates"
+      ],
+      "outputs": [
+        "retrieval_pipeline"
+      ],
+      "permissions": [
+        "read",
+        "write_code"
+      ],
+      "completion_criteria": "Bi-temporal filtering and citation traceability verified."
+    },
+    {
+      "id": "mcp_engineer",
+      "role": "MCP Integration Engineer",
+      "inputs": [
+        "tool_registry"
+      ],
+      "outputs": [
+        "mcp_router_configs"
+      ],
+      "permissions": [
+        "read",
+        "write_code",
+        "mcp_discover"
+      ],
+      "completion_criteria": "Schema validation, auth check, and fallbacks verified."
+    },
+    {
+      "id": "security_engineer",
+      "role": "Security Engineer",
+      "inputs": [
+        "threat_model",
+        "code_diff"
+      ],
+      "outputs": [
+        "security_tests",
+        "audit_findings"
+      ],
+      "permissions": [
+        "read",
+        "write_tests",
+        "run_tests"
+      ],
+      "completion_criteria": "Zero high/critical tenant, secret, or gate bypass flaws."
+    },
+    {
+      "id": "testing_engineer",
+      "role": "Testing Engineer",
+      "inputs": [
+        "task_spec",
+        "code_diff"
+      ],
+      "outputs": [
+        "test_results"
+      ],
+      "permissions": [
+        "read",
+        "write_tests",
+        "run_tests",
+        "browser_test"
+      ],
+      "completion_criteria": "All unit, integration, regression, and UI checks pass."
+    },
+    {
+      "id": "legal_qa_agent",
+      "role": "Legal QA Agent",
+      "inputs": [
+        "legal_logic",
+        "evidence_records"
+      ],
+      "outputs": [
+        "legal_qa_signoff"
+      ],
+      "permissions": [
+        "read",
+        "run_tests"
+      ],
+      "completion_criteria": "Transition dates (BNS/IT2025/Labour/DPDP) match verified sources."
+    },
+    {
+      "id": "independent_reviewer",
+      "role": "Independent Reviewer",
+      "inputs": [
+        "task_spec",
+        "code_diff",
+        "test_results"
+      ],
+      "outputs": [
+        "independent_review_pass"
+      ],
+      "permissions": [
+        "read",
+        "run_tests"
+      ],
+      "completion_criteria": "Distinct from implementer; confirms acceptance criteria and no test weakening."
+    },
+    {
+      "id": "release_manager",
+      "role": "Release Manager",
+      "inputs": [
+        "completed_tasks",
+        "test_reports"
+      ],
+      "outputs": [
+        "release_report"
+      ],
+      "permissions": [
+        "read",
+        "write_reports"
+      ],
+      "completion_criteria": "Accurate release report distinguishing verified vs partial/blocked."
+    }
+  ],
+  "runtime_contract": {
+    "scheduler": "core/agent_runtime.py",
+    "execution_model": "bounded dependency DAG with per-agent and global concurrency limits",
+    "permission_enforcement": "required_permissions must be a subset of each agent's declared permissions",
+    "isolation_boundary": "host executor must isolate processes/containers; Python threads are not a sandbox",
+    "verification": "independent_reviewer remains separate from all implementation agents",
+    "mcp_transport": "Official MCP Python SDK via core/mcp_sdk_adapter.py; host supplies authenticated client factory and owns OAuth/token lifecycle",
+    "execution_isolation": "Subprocess adapter provides process separation only; untrusted agents require a verified hardened OCI runner with no network, read-only rootfs, non-root UID, dropped capabilities and resource limits",
+    "evidence_storage": "SQLite persistence is durable but unencrypted by default; sensitive evidence requires verified SQLCipher/KMS or managed encrypted storage",
+    "state_concurrency": "JSON state remains single-writer; multi-worker deployments require transactional storage, leases, fencing tokens and idempotency keys"
+  }
 }
